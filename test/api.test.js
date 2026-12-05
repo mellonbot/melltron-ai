@@ -295,7 +295,15 @@ test("Ollama quant tags on the Pi list and chat; there is no extra model filter"
   assert.equal(chat.status, 200);
   const sent = JSON.parse(calls.find((c) => c.path === "/api/chat").init.body);
   assert.equal(sent.model, "llama3.2:1b-instruct-q4_K_M");
-  assert.equal(sent.think, undefined);
+  assert.equal(sent.think, false);
+});
+
+test("Ollama always gets an explicit think flag, so Qwen 3.5 doesn't think by default", async () => {
+  await req("/api/chat", { method: "POST", body: { ...chatBody } });
+  assert.equal(JSON.parse(calls.find((c) => c.path === "/api/chat").init.body).think, false);
+  calls.length = 0;
+  await req("/api/chat", { method: "POST", body: { ...chatBody, think: "yes" } });
+  assert.equal(JSON.parse(calls.find((c) => c.path === "/api/chat").init.body).think, false);
 });
 
 test("Pi failures name the backend; unconfigured Pi is not_configured", async () => {

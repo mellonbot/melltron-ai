@@ -54,7 +54,14 @@ const isPublic = (env) => (env.PUBLIC || "").trim() === "true";
 export const chatAccessMode = (env) => ((env.CHAT_ACCESS || "").trim() === "public" ? "public" : "tailnet");
 const tailnetOnly = (env) => isPublic(env) && chatAccessMode(env) === "tailnet";
 
-const closedQuota = (passInvalid) => ({
+// PASS_URL: where tailnet devices get a pass (tools/tailnet-pass.py). Only an
+// http(s) URL is echoed back; anything else is dropped.
+const passUrl = (env) => {
+  const u = (env.PASS_URL || "").trim();
+  return /^https?:\/\/[^\s"'<>]+$/.test(u) ? u : null;
+};
+
+const closedQuota = (passInvalid, env) => ({
   tier: "closed",
   used: 0,
   limit: 0,
@@ -63,6 +70,7 @@ const closedQuota = (passInvalid) => ({
   device: null,
   passInvalid,
   message: passInvalid ? TAILNET_PASS_MESSAGE : TAILNET_ONLY_MESSAGE,
+  passUrl: passUrl(env),
 });
 
 // null when the request may continue. A 403 when tailnet-only and the pass is
@@ -71,7 +79,7 @@ async function denyUnlessTailnet(request, env) {
   if (!tailnetOnly(env)) return null;
   const token = request.headers.get("x-ai-pass");
   if (await verifyPass(token, env.PASS_SECRET)) return null;
-  const quota = closedQuota(!!token);
+  const quota = closedQuota(!!token, env);
   return json({ error: "tailnet_only", message: quota.message, quota }, { status: 403 });
 }
 
@@ -304,7 +312,10 @@ async function chat(request, env) {
   const allow = b.openai ? localaiAllowed(env) : (backend === "desktop" ? ollamaAllowed(env) : null);
   if (allow && !allow.has(name)) return json({ error: "bad_request", detail: "invalid model" }, { status: 400 });
   const payload = { model: name, messages, stream: true };
-  if (v.think && b.show) payload.think = true;
+  // Always say yes or no on Ollama: Qwen 3.5 thinks when `think` is left out, which
+  // turned a two-sentence answer into 3,466 tokens and 75 s on the RTX 4060.
+  // Models that can't think ignore `think: false`.
+  if (b.show) payload.think = v.think;
   const res = await call(env, backend, b.openai ? "/v1/chat/completions" : "/api/chat", { method: "POST", body: JSON.stringify(payload), signal: request.signal });
   if (!res?.ok) return upstreamError(res, backend);
   // Only prompts the model actually started answering count.
@@ -367,7 +378,7 @@ async function quotaRoute(request, env) {
   if (!isPublic(env)) return json({ tier: "private" });
   if (tailnetOnly(env)) {
     const token = request.headers.get("x-ai-pass");
-    if (!(await verifyPass(token, env.PASS_SECRET))) return json(closedQuota(!!token));
+    if (!(await verifyPass(token, env.PASS_SECRET))) return json(closedQuota(!!token, env));
     return json(describe(await standing(request, env)));
   }
   if (!env.DB) return json({ error: "quota_not_configured" }, { status: 503 });
