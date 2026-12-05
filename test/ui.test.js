@@ -78,3 +78,13 @@ test("composer placeholder fits one line; keyboard hint lives outside it", () =>
 test("touch inputs are 16px so iOS doesn't zoom on focus", () => {
   assert.match(css, /@media \(pointer: coarse\)[\s\S]*\.composer textarea[^{]*\{ font-size: 16px; \}/);
 });
+
+test("thinking is off by default, and the closed message links the pass page", () => {
+  const js = read("app.js");
+  assert.match(html, /<input type="checkbox" id="think">/);
+  assert.match(js, /store\.get\(KEY\.think, false\)/);
+  // A new key, so browsers that saved the old default (on) start fast too.
+  assert.match(js, /think: "ai\.think\.v2"/);
+  assert.match(js, /q\.passUrl/);
+  assert.match(js, /Get a tailnet pass/);
+});

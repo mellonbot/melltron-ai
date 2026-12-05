@@ -15,7 +15,7 @@ const els = {
 };
 
 // ---------- storage (per-browser convenience; survives failures) ----------
-const KEY = { chats: "ai.chats.v1", current: "ai.current", model: "ai.model", think: "ai.think", visitor: "ai.visitor", pass: "ai.pass" };
+const KEY = { chats: "ai.chats.v1", current: "ai.current", model: "ai.model", think: "ai.think.v2", visitor: "ai.visitor", pass: "ai.pass" };
 const store = {
   get(k, fallback) { try { const v = localStorage.getItem(k); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -320,6 +320,11 @@ function renderQuota() {
   else if (q.tier === "closed") {
     line = "Private network only";
     els.emptyQuota.textContent = q.message || ERRORS.tailnet_only;
+    if (q.passUrl) {
+      const a = document.createElement("a");
+      a.href = q.passUrl; a.textContent = "Get a tailnet pass";
+      els.emptyQuota.append(" ", a);
+    }
     els.emptyQuota.hidden = false;
   } else if (q.tier === "approved") line = "Approved · unlimited";
   else if (q.tier === "free") {
@@ -516,7 +521,7 @@ els.newChat.addEventListener("click", () => {
   currentId = null; save(); renderAll(); closeSide(); els.input.focus();
 });
 els.model.addEventListener("change", () => { store.set(KEY.model, els.model.value); updateThink(); });
-els.think.checked = store.get(KEY.think, true);
+els.think.checked = store.get(KEY.think, false);
 els.think.addEventListener("change", () => store.set(KEY.think, els.think.checked));
 addEventListener("focus", () => { if (els.status.dataset.state !== "online" && !controller) loadModels(); });
 

@@ -103,7 +103,7 @@ test("a visitor with no pass gets zero prompts and cannot ask for access", async
   const e = { ...env, ALERT_EMAIL: box, ALERT_TO: "owner@example.com", ALERT_FROM: "ai@melltron.build" };
   const quota = await (await req("/api/quota", { e, visitor: null })).json();
   assert.deepEqual(quota, {
-    tier: "closed", used: 0, limit: 0, remaining: 0, requested: false, device: null, passInvalid: false, message: MESSAGE,
+    tier: "closed", used: 0, limit: 0, remaining: 0, requested: false, device: null, passInvalid: false, message: MESSAGE, passUrl: null,
   });
   const ask = await req("/api/access-request", { method: "POST", body: { name: "Sam", note: "please" }, e });
   assert.equal(ask.status, 403);
@@ -112,6 +112,16 @@ test("a visitor with no pass gets zero prompts and cannot ask for access", async
   const listed = await (await req("/api/admin/visitors", { auth: await jwt(), e })).json();
   assert.deepEqual(listed.visitors, []);
   assert.equal(calls.length, 0);
+});
+
+test("PASS_URL is linked from the closed quota and the 403, and only if it is an http(s) URL", async () => {
+  const e = { ...env, PASS_URL: "http://service-bot:8787/" };
+  assert.equal((await (await req("/api/quota", { e, visitor: null })).json()).passUrl, "http://service-bot:8787/");
+  const denied = await (await req("/api/models", { e })).json();
+  assert.equal(denied.quota.passUrl, "http://service-bot:8787/");
+  for (const bad of ["javascript:alert(1)", "service-bot:8787", "http://a b/"]) {
+    assert.equal((await (await req("/api/quota", { e: { ...env, PASS_URL: bad }, visitor: null })).json()).passUrl, null, bad);
+  }
 });
 
 test("a stale pass is refused and says so, without using the free tier", async () => {
