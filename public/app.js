@@ -194,11 +194,15 @@ const renderAll = () => { renderChats(); renderLog(); updateSend(); };
 
 function setStatus(state, text) { els.status.dataset.state = state; els.statusText.textContent = text; }
 
-function showNotice(text, withReload) {
+function showNotice(text, withReload, passUrl) {
   els.notice.replaceChildren(text);
   if (withReload) {
     const a = document.createElement("a"); a.href = location.pathname; a.textContent = " Reload to sign in again.";
     els.notice.append(a);
+  }
+  if (passUrl) {
+    const a = document.createElement("a"); a.href = passUrl; a.textContent = "Get a tailnet pass";
+    els.notice.append(" ", a);
   }
   els.notice.hidden = false;
 }
@@ -251,7 +255,11 @@ async function api(path, init) {
   if (res.ok) return res;
   let body = {};
   try { body = await res.json(); } catch {}
-  const e = new Error(explain(body)); e.code = body.error; e.backend = body.backend; e.reauth = body.error === "unauthenticated"; throw e;
+  const e = new Error(explain(body)); e.code = body.error; e.backend = body.backend; e.reauth = body.error === "unauthenticated";
+  // The Worker only sends http(s) pass links; check again before it becomes an href.
+  const pass = body.quota?.passUrl;
+  if (typeof pass === "string" && /^https?:\/\//i.test(pass)) e.passUrl = pass;
+  throw e;
 }
 
 async function loadModels() {
@@ -293,8 +301,15 @@ async function loadModels() {
     else els.notice.hidden = true;
     updateThink();
   } catch (err) {
-    els.model.replaceChildren(new Option("Unavailable"));
     els.model.disabled = true;
+    // No pass is not an outage: the models are fine, this browser just isn't allowed yet.
+    if (err.code === "tailnet_only") {
+      els.model.replaceChildren(new Option("Needs a tailnet pass"));
+      setStatus("error", "Needs a tailnet pass");
+      showNotice(err.message, false, err.passUrl);
+      return;
+    }
+    els.model.replaceChildren(new Option("Unavailable"));
     setStatus(err.code === "offline" ? "offline" : "error", err.code === "offline" ? "Lab offline" : "Unavailable");
     showNotice(err.message, err.reauth);
   }

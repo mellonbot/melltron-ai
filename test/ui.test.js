@@ -88,3 +88,12 @@ test("thinking is off by default, and the closed message links the pass page", (
   assert.match(js, /q\.passUrl/);
   assert.match(js, /Get a tailnet pass/);
 });
+
+test("a missing tailnet pass says so, with the link, instead of \"Unavailable\"", () => {
+  const js = read("app.js");
+  assert.match(js, /err\.code === "tailnet_only"/);
+  assert.match(js, /new Option\("Needs a tailnet pass"\)/);
+  assert.match(js, /setStatus\("error", "Needs a tailnet pass"\)/);
+  assert.match(js, /body\.quota\?\.passUrl/);
+  assert.match(js, /\^https\?:/);
+});
