@@ -197,7 +197,7 @@ test("admin, health, ping, and repo-qa stay off the tailnet gate", async () => {
   assert.deepEqual(list.visitors, []);
   assert.equal((await req("/api/admin/visitors", { method: "POST", auth, body: { id: V1, action: "reset" } })).status, 404);
 
-  const qa = await quiet(() => req("/api/repo-qa", { method: "POST", body: { repository: "mellonbot/melltron-ai", question: "How is access verified?" } }));
+  const qa = await quiet(() => req("/api/repo-qa", { method: "POST", body: { repository: "mellonbot/melltron.build-AI", question: "How is access verified?" } }));
   assert.equal(qa.status, 503);
   assert.equal((await qa.json()).error, "access_not_configured");
   assert.equal(calls.length, 0);

@@ -1,6 +1,6 @@
 # Lab app — agent notes
 
-A `*.melltron.build` lab app built from melltron-lab-template. See README.md for the full lifecycle.
+A `*.melltron.build` lab app built from melltron.build-lab-template. See README.md for the full lifecycle.
 
 ## Invariants
 - **Isolation.** Own repo, own Worker, own bindings. Never call into or share storage with another lab app or the root site.

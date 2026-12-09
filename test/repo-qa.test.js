@@ -5,7 +5,7 @@ import { _resetAccessCache } from "../src/access.js";
 
 const TEAM = "test.cloudflareaccess.com";
 const AUD = "repo-audience";
-const REPO = "mellonbot/melltron-ai";
+const REPO = "mellonbot/melltron.build-AI";
 const SHA = "a".repeat(40);
 const keys = await crypto.subtle.generateKey(
   { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
@@ -114,7 +114,7 @@ test("returns bounded evidence and citations using only read-only GitHub and des
   assert.match(data.answer, /\[S1\]/);
   assert.equal(data.sources[0].path, "src/access.js");
   assert.equal(data.sources[0].blob, SHA);
-  assert.match(data.sources[0].url, /^https:\/\/github\.com\/mellonbot\/melltron-ai\/blob\/main\/src\/access\.js#L1$/);
+  assert.match(data.sources[0].url, /^https:\/\/github\.com\/mellonbot\/melltron\.build-AI\/blob\/main\/src\/access\.js#L1$/);
   assert.match(data.coverage, /may omit/);
   assert.equal(res.headers.get("cache-control"), "no-store");
   const github = calls.filter(({ url }) => url.hostname === "api.github.com");
@@ -164,14 +164,14 @@ test("no matching evidence does not invoke the model", async () => {
 });
 
 test("the other approved repository is independently scoped", async () => {
-  const repo = "mellonbot/mellonbot-status";
+  const repo = "mellonbot/melltron.build-status";
   const scopedFetch = async (input, init) => {
     const url = new URL(input);
     if (url.hostname !== "api.github.com") return fakeFetch(input, init);
     calls.push({ url, init });
     if (url.pathname === `/repos/${repo}`) return Response.json({ default_branch: "main" });
     if (url.pathname === "/search/code") {
-      assert.match(url.searchParams.get("q"), /^repo:mellonbot\/mellonbot-status /);
+      assert.match(url.searchParams.get("q"), /^repo:mellonbot\/melltron\.build-status /);
       return Response.json({ incomplete_results: false, items: [{ path: "README.md", sha: SHA, repository: { full_name: repo } }] });
     }
     if (url.pathname === `/repos/${repo}/git/blobs/${SHA}`) return blob();

@@ -1,6 +1,6 @@
 // Read-only repository Q&A. GitHub search is a bounded, best-effort index, not
 // an exhaustive inventory; the response always describes that limitation.
-export const REPOSITORIES = new Set(["mellonbot/mellonbot-status", "mellonbot/melltron-ai"]);
+export const REPOSITORIES = new Set(["mellonbot/melltron.build-status", "mellonbot/melltron.build-AI"]);
 
 const STOP = new Set("about after all also and are can could does explain for from give how into its list not our please show summarize summary tell the their these this those was what when where which who why with would your".split(" "));
 const FILE = /\.(?:md|mdx|txt|js|mjs|cjs|ts|tsx|jsx|py|go|rs|sh|json|jsonc|ya?ml|html|css)$/i;
