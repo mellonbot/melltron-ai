@@ -2,12 +2,22 @@
 
 LAB-003. Chat with the two Ollama models on the office desktop's RTX 4060: `huihui_ai/qwen3.5-abliterated:9b` (Qwen 3.5 9B) and `deepseek-9b-uncensored` (DeepSeek 9B). Context is 16384, set on the desktop. Replies don't think unless you tick **Think first**. LocalAI and the Pi backend are off. Built from [melltron.build-lab-template](https://github.com/mellonbot/melltron.build-lab-template); see that README for the general lab lifecycle.
 
+## Status
+
+Live: LAB-003 in `melltron.build` `content/lab.json`, Worker `melltron-ai` on `ai.melltron.build` (LAB-STANDARDS.md lists `melltron-ai` → `lab-ai` as a planned rename). Public page, tailnet-only chat (`PUBLIC="true"`, `CHAT_ACCESS="tailnet"` in `wrangler.jsonc`). Only the desktop Ollama backend is on.
+
 ## How it fits together
 
+```mermaid
+flowchart LR
+  B[browser] --> S["ai.melltron.build<br/>[no login]"]
+  S --> W["Worker melltron-ai<br/>[tailnet pass required]"]
+  W --> T["localai-tunnel.melltron.build<br/>[Access: service token only]"]
+  T --> C["cloudflared (desktop)"]
+  C --> O["Ollama 127.0.0.1:11434"]
 ```
-browser ──▶ ai.melltron.build ──▶ Worker melltron-ai ──▶ localai-tunnel.melltron.build ──▶ cloudflared (desktop) ──▶ Ollama 127.0.0.1:11434
-            [no login]              [tailnet pass required]                                [Access: service token only]
-```
+
+Last checked: 2026-12-09 against `wrangler.jsonc` (`OLLAMA_URL`, `PUBLIC`, `CHAT_ACCESS`) and the `mellonlab-office` tunnel ingress (`localai-tunnel.melltron.build` → `http://localhost:11434`).
 
 - **One backend on.** Each is off when its URL var (`OLLAMA_URL`, `LOCALAI_URL`, `PI_URL`) is empty; an off backend is left out of `/api/models`. Desktop Ollama models keep their names. `OLLAMA_MODELS` is the allowlist, so only the two RTX models are offered. LocalAI models would be `rtx/<id>` and Pi models `pi/<name>` if those URLs were set again.
 
@@ -119,8 +129,40 @@ The chat page links back to [the lab index](https://melltron.build/lab/). `/favi
 
 `https://ai.melltron.build/robots.txt` currently returns Cloudflare's free-plan Content Signals comment block, because the origin had no `robots.txt` and the Worker's HTML 404 is rewritten at the edge. That body is not in this repo, and it is not the managed-crawler file (no `User-agent` or bot `Disallow` rules). `https://melltron.build/robots.txt` on the same zone is served unchanged, so Bot Preference Sync is not prepending today. Shipping `public/robots.txt` is the origin fix. If Bot Preference Sync is later turned on in the dashboard with a Block or Disallow policy, Cloudflare can prepend managed lines; that setting is not in this repo.
 
+## Layout
+
+```
+src/index.js        request flow: /_health → /api/* → static assets
+src/api.js          app logic: models, chat, quota, access requests, admin
+src/access.js       Cloudflare Access JWT check on every API call
+src/quota.js        prompt quota (tailnet pass, free prompts, approvals)
+src/repo-qa.js      read-only repository Q&A
+src/alert.js        emails the owner when a visitor asks for access
+src/edge.js         shared edge contract (unchanged from the lab template)
+public/             chat page, admin page, robots.txt, favicon
+test/               node --test (fakes Ollama and Access)
+tools/tailnet-pass.py, tools/tailnet-pass.service   tailnet pass issuer on the pass host
+tools/smoke.mjs     deploy verifier run by .github/workflows/verify.yml
+tools/init.mjs, tools/pulse.mjs   template setup and favicon pulse colour
+wrangler.jsonc      Worker config, vars, D1, rate limits, email binding
+```
+
 ## Develop
 
 `npm run dev` · `npm test` · `npm run check` (CI runs the same). Tests fake Ollama and the Access certs endpoint and sign real RS256 tokens. Node ≥ 22.
 
 After every push to `main`, `.github/workflows/verify.yml` waits until https://ai.melltron.build serves the committed `public/` files, then checks security headers against `src/edge.js`, the 404 page, `/_health`, http → https, TLS runway, and that the production workers.dev URL stays off. It loads the public pages in headless Chromium. `/admin` is behind Cloudflare Access, so a login redirect there counts as success. `/_health` reports `app`, `version`, and `deployed`; it does not include the git commit. PRs still stop at `npm run check`.
+
+## Deploy
+
+A push to `main` deploys (Cloudflare Workers Builds, per LAB-STANDARDS.md); `verify.yml` then checks the live site as described above. Tunnel and backend setup: *Desktop tunnel* and *Pi tunnel* under Configuration.
+
+## Docs
+
+- [CLAUDE.md](CLAUDE.md): agent notes.
+- [LAB-STANDARDS.md](https://github.com/mellonbot/melltron.build/blob/main/LAB-STANDARDS.md): rules every lab follows.
+- Template edge contract and lifecycle: [melltron.build-lab-template](https://github.com/mellonbot/melltron.build-lab-template).
+
+## License
+
+See [LICENSE](LICENSE).
